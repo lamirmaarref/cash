@@ -1,3 +1,13 @@
+-- ============================================
+-- Auto Weight | Small Mobile GUI
+-- ============================================
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
 -- ==================== AUTO WEIGHT ====================
 local autoWeightEnabled = false
 local weightTask = nil
@@ -6,7 +16,6 @@ local function toggleAutoWeight()
     autoWeightEnabled = not autoWeightEnabled
     
     if autoWeightEnabled then
-        print("✅ Auto Weight ENABLED")
         weightTask = task.spawn(function()
             local mainKeys = ReplicatedStorage:WaitForChild("events"):WaitForChild("MainKeys")
             while autoWeightEnabled do
@@ -16,56 +25,96 @@ local function toggleAutoWeight()
                 task.wait(0.1)
             end
         end)
+        print("✅ Auto Weight ENABLED")
     else
-        print("❌ Auto Weight DISABLED")
         if weightTask then
             task.cancel(weightTask)
             weightTask = nil
         end
+        print("❌ Auto Weight DISABLED")
     end
 end
 
--- ==================== HOOK INVENTORY BUTTON ====================
-local function hookBackpackButton()
-    -- Wait for Backpack GUI
-    local backpackButton = nil
+-- ==================== SMALL MOBILE GUI ====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AutoWeightGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 140, 0, 55)           -- Small size for mobile
+frame.Position = UDim2.new(0.5, -70, 0.75, 0)   -- Bottom center
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+frame.BackgroundTransparency = 0.3
+frame.Parent = screenGui
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 20)
+title.BackgroundTransparency = 1
+title.Text = "Auto Weight"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 13
+title.Font = Enum.Font.GothamBold
+title.Parent = frame
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0.9, 0, 0, 28)
+button.Position = UDim2.new(0.05, 0, 0, 22)
+button.BackgroundColor3 = Color3.fromRGB(35, 50, 90)
+button.Text = "OFF"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.TextSize = 14
+button.Font = Enum.Font.GothamSemibold
+button.Parent = frame
+
+Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
+
+-- Toggle Function
+button.MouseButton1Click:Connect(function()
+    toggleAutoWeight()
     
-    -- Common paths for Backpack button
-    local paths = {
-        playerGui:WaitForChild("Backpack", 5),
-        playerGui:FindFirstChild("TopBar", true),
-        playerGui:FindFirstChild("Menu", true)
-    }
-    
-    for _, gui in ipairs(paths) do
-        if gui then
-            for _, btn in ipairs(gui:GetDescendants()) do
-                if btn.Name == "Inventory" or btn.Name == "Backpack" or btn.Name == "Menu" then
-                    if btn:IsA("ImageButton") or btn:IsA("TextButton") then
-                        backpackButton = btn
-                        break
-                    end
-                end
-            end
-        end
-    end
-    
-    if backpackButton then
-        backpackButton.MouseButton1Click:Connect(function()
-            toggleAutoWeight()
-            print("Inventory button pressed → Auto Weight toggled")
-        end)
-        print("✅ Successfully hooked Inventory / Backpack button")
+    if autoWeightEnabled then
+        button.Text = "ON"
+        button.BackgroundColor3 = Color3.fromRGB(0, 170, 80)
     else
-        print("⚠️ Could not find Inventory button. Trying alternative...")
-        -- Fallback: Listen to StarterGui or CoreGui
-        StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-        task.wait(1)
-        hookBackpackButton() -- retry
+        button.Text = "OFF"
+        button.BackgroundColor3 = Color3.fromRGB(35, 50, 90)
     end
-end
+end)
 
-hookBackpackButton()
+-- Make it draggable on mobile
+local dragging = false
+local dragInput
+local dragStart
+local startPos
 
-print("=== Auto Weight Loaded ===")
-print("Press the Roblox Inventory / Backpack button to toggle Auto Weight")
+frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+frame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        local delta = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+print("✅ Small Auto Weight GUI Loaded")
