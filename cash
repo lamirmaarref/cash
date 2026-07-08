@@ -1,0 +1,106 @@
+-- ============================================
+-- Auto Weight | Toggle with Inventory Button
+-- Mobile + PC Compatible
+-- ============================================
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- ==================== BYPASSES ====================
+local blocklist = {}
+blocklist["DuoPlrEvents"] = true
+blocklist["SoloPlrEvents"] = true
+
+local oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+    if blocklist[self] or blocklist[self.Name] then return nil end
+    return oldNamecall(self, ...)
+end)
+
+setthreadidentity(2)
+for _, v in ipairs(getgc(true)) do
+    if typeof(v) == "table" then
+        local Detect = rawget(v, "Detected")
+        local Kill = rawget(v, "Kill")
+        if Detect then hookfunction(Detect, function() return true end) end
+        if Kill then hookfunction(Kill, function() end) end
+    end
+end
+setthreadidentity(7)
+
+task.wait(1.5)
+
+-- ==================== AUTO WEIGHT ====================
+local autoWeightEnabled = false
+local weightTask = nil
+
+local function toggleAutoWeight()
+    autoWeightEnabled = not autoWeightEnabled
+    
+    if autoWeightEnabled then
+        print("✅ Auto Weight ENABLED")
+        weightTask = task.spawn(function()
+            local mainKeys = ReplicatedStorage:WaitForChild("events"):WaitForChild("MainKeys")
+            while autoWeightEnabled do
+                pcall(function()
+                    mainKeys:FireServer("WeightOn")
+                end)
+                task.wait(0.1)
+            end
+        end)
+    else
+        print("❌ Auto Weight DISABLED")
+        if weightTask then
+            task.cancel(weightTask)
+            weightTask = nil
+        end
+    end
+end
+
+-- ==================== HOOK INVENTORY BUTTON ====================
+local function hookBackpackButton()
+    -- Wait for Backpack GUI
+    local backpackButton = nil
+    
+    -- Common paths for Backpack button
+    local paths = {
+        playerGui:WaitForChild("Backpack", 5),
+        playerGui:FindFirstChild("TopBar", true),
+        playerGui:FindFirstChild("Menu", true)
+    }
+    
+    for _, gui in ipairs(paths) do
+        if gui then
+            for _, btn in ipairs(gui:GetDescendants()) do
+                if btn.Name == "Inventory" or btn.Name == "Backpack" or btn.Name == "Menu" then
+                    if btn:IsA("ImageButton") or btn:IsA("TextButton") then
+                        backpackButton = btn
+                        break
+                    end
+                end
+            end
+        end
+    end
+    
+    if backpackButton then
+        backpackButton.MouseButton1Click:Connect(function()
+            toggleAutoWeight()
+            print("Inventory button pressed → Auto Weight toggled")
+        end)
+        print("✅ Successfully hooked Inventory / Backpack button")
+    else
+        print("⚠️ Could not find Inventory button. Trying alternative...")
+        -- Fallback: Listen to StarterGui or CoreGui
+        StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
+        task.wait(1)
+        hookBackpackButton() -- retry
+    end
+end
+
+hookBackpackButton()
+
+print("=== Auto Weight Loaded ===")
+print("Press the Roblox Inventory / Backpack button to toggle Auto Weight")
